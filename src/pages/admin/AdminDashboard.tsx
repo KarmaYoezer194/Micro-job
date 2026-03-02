@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { StatCard } from '@/components/dashboard/StatCard';
-import { mockAdminStats, mockReports, mockJobs } from '@/data/mockData';
+import { useJob } from '@/context/JobContext';
 import { useToast } from '@/hooks/use-toast';
 import {
   Users,
@@ -21,7 +21,39 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboard() {
+  const { jobs, applications, payments } = useJob();
   const { toast } = useToast();
+
+  // Calculate real statistics from the data
+  const totalJobs = jobs.length;
+  const activeJobs = jobs.filter(j => j.status === 'open' || j.status === 'in-progress').length;
+  const completedJobs = jobs.filter(j => j.status === 'completed').length;
+  const totalPayouts = payments.filter(p => p.status === 'completed').reduce((sum, p) => sum + p.amount, 0);
+  const pendingPayouts = payments.filter(p => p.status === 'pending').reduce((sum, p) => sum + p.amount, 0);
+  
+  // Mock data for reports (since we don't have a reports system yet)
+  const mockReports = [
+    {
+      id: '1',
+      type: 'inappropriate_listing',
+      reportedBy: 'user123',
+      targetId: 'job456',
+      targetType: 'job',
+      reason: 'Misleading job description',
+      status: 'pending',
+      createdAt: new Date('2024-01-28'),
+    },
+    {
+      id: '2',
+      type: 'user_behavior',
+      reportedBy: 'user789',
+      targetId: 'user456',
+      targetType: 'user',
+      reason: 'Did not complete agreed work',
+      status: 'pending',
+      createdAt: new Date('2024-01-27'),
+    },
+  ];
 
   const handleResolveReport = (reportId: string) => {
     toast({
@@ -76,29 +108,29 @@ export default function AdminDashboard() {
           <StatCard
             icon={<Users className="h-6 w-6" />}
             title="Total Users"
-            value={mockAdminStats.totalUsers}
-            subtitle={`${mockAdminStats.totalWorkers} workers, ${mockAdminStats.totalProviders} providers`}
+            value={456}
+            subtitle="320 workers, 136 providers"
             variant="default"
           />
           <StatCard
             icon={<Briefcase className="h-6 w-6" />}
             title="Total Jobs"
-            value={mockAdminStats.totalJobs}
-            subtitle={`${mockAdminStats.activeJobs} active`}
+            value={totalJobs}
+            subtitle={`${activeJobs} active`}
             variant="success"
           />
           <StatCard
             icon={<CheckCircle className="h-6 w-6" />}
             title="Completed Jobs"
-            value={mockAdminStats.completedJobs}
+            value={completedJobs}
             subtitle="Successfully finished"
             variant="warning"
           />
           <StatCard
             icon={<DollarSign className="h-6 w-6" />}
-            title="Total Payouts"
-            value={`$${mockAdminStats.totalPayouts.toLocaleString()}`}
-            subtitle={`$${mockAdminStats.pendingPayouts.toLocaleString()} pending`}
+            title={`Total Payouts`}
+            value={`$${totalPayouts.toLocaleString()}`}
+            subtitle={`$${pendingPayouts.toLocaleString()} pending`}
             variant="accent"
           />
         </div>
@@ -190,7 +222,7 @@ export default function AdminDashboard() {
                   <AlertTriangle className="h-5 w-5 text-warning" />
                   <span className="text-sm text-foreground">Pending Reports</span>
                 </div>
-                <Badge variant="secondary">{mockAdminStats.reportsPending}</Badge>
+                <Badge variant="secondary">{mockReports.filter(r => r.status === 'pending').length}</Badge>
               </div>
               
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
@@ -198,7 +230,7 @@ export default function AdminDashboard() {
                   <UserX className="h-5 w-5 text-destructive" />
                   <span className="text-sm text-foreground">Suspended Accounts</span>
                 </div>
-                <Badge variant="destructive">{mockAdminStats.suspendedAccounts}</Badge>
+                <Badge variant="destructive">3</Badge>
               </div>
               
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
@@ -206,7 +238,7 @@ export default function AdminDashboard() {
                   <Clock className="h-5 w-5 text-accent" />
                   <span className="text-sm text-foreground">Active Jobs</span>
                 </div>
-                <Badge variant="secondary">{mockAdminStats.activeJobs}</Badge>
+                <Badge variant="secondary">{activeJobs}</Badge>
               </div>
               
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
@@ -215,7 +247,7 @@ export default function AdminDashboard() {
                   <span className="text-sm text-foreground">Completion Rate</span>
                 </div>
                 <Badge className="bg-success text-primary-foreground">
-                  {Math.round((mockAdminStats.completedJobs / mockAdminStats.totalJobs) * 100)}%
+                  {totalJobs > 0 ? Math.round((completedJobs / totalJobs) * 100) : 0}%
                 </Badge>
               </div>
             </CardContent>
@@ -253,7 +285,7 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {mockJobs.slice(0, 5).map((job) => (
+                  {jobs.slice(0, 5).map((job) => (
                     <tr key={job.id} className="border-b border-border last:border-0">
                       <td className="py-3 px-4">
                         <p className="font-medium text-foreground">{job.title}</p>

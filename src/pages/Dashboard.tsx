@@ -1,9 +1,9 @@
 import { useAuth } from '@/context/AuthContext';
+import { useJob } from '@/context/JobContext';
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { WalkthroughModal } from '@/components/walkthrough/WalkthroughModal';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { JobCard } from '@/components/dashboard/JobCard';
-import { mockJobs, mockApplications, mockPayments } from '@/data/mockData';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { 
@@ -20,9 +20,24 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { jobs, applications, payments, applyToJob } = useJob();
   const { toast } = useToast();
 
   const handleApply = (jobId: string) => {
+    if (!user) return;
+    
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+
+    applyToJob({
+      jobId,
+      jobTitle: job.title,
+      workerId: user.id,
+      workerName: user.name,
+      workerRating: user.rating,
+      status: 'pending',
+    });
+
     toast({
       title: 'Application submitted!',
       description: 'The job provider will review your application.',
@@ -37,10 +52,10 @@ export default function Dashboard() {
   };
 
   if (user?.role === 'worker') {
-    const availableJobs = mockJobs.filter(j => j.status === 'open');
-    const appliedJobs = mockApplications.length;
-    const completedJobs = mockJobs.filter(j => j.status === 'completed' && j.workerId === user.id).length;
-    const pendingPayments = mockPayments.filter(p => p.status === 'pending').length;
+    const availableJobs = jobs.filter(j => j.status === 'open');
+    const appliedJobs = applications.filter(a => a.workerId === user.id).length;
+    const completedJobs = jobs.filter(j => j.status === 'completed' && j.workerId === user.id).length;
+    const pendingPayments = payments.filter(p => p.status === 'pending' && p.workerId === user.id).length;
 
     return (
       <DashboardLayout>
@@ -98,14 +113,21 @@ export default function Dashboard() {
               </Button>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {availableJobs.slice(0, 4).map(job => (
-                <JobCard 
-                  key={job.id} 
-                  job={job} 
-                  onApply={handleApply}
-                  onView={handleViewJob}
-                />
-              ))}
+              {availableJobs.length > 0 ? (
+                availableJobs.slice(0, 6).map(job => (
+                  <JobCard 
+                    key={job.id} 
+                    job={job} 
+                    onApply={handleApply}
+                    onView={handleViewJob}
+                  />
+                ))
+              ) : (
+                <div className="col-span-2 text-center py-12">
+                  <p className="text-muted-foreground">No available jobs at the moment.</p>
+                  <p className="text-sm text-muted-foreground mt-2">Check back later for new opportunities!</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -114,11 +136,11 @@ export default function Dashboard() {
   }
 
   if (user?.role === 'provider') {
-    const myJobs = mockJobs.filter(j => j.providerId === user.id);
+    const myJobs = jobs.filter(j => j.providerId === user.id);
     const openJobs = myJobs.filter(j => j.status === 'open').length;
     const inProgressJobs = myJobs.filter(j => j.status === 'in-progress').length;
-    const pendingApplications = mockApplications.filter(a => a.status === 'pending').length;
-    const pendingPayments = mockPayments.filter(p => p.status === 'pending').length;
+    const pendingApplications = applications.filter(a => a.status === 'pending' && myJobs.some(job => job.id === a.jobId)).length;
+    const pendingPayments = payments.filter(p => p.status === 'pending' && p.providerId === user.id).length;
 
     return (
       <DashboardLayout>
@@ -184,15 +206,26 @@ export default function Dashboard() {
               </Button>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {myJobs.slice(0, 4).map(job => (
-                <JobCard 
-                  key={job.id} 
-                  job={job} 
-                  showApply={false}
-                  showProvider={false}
-                  onView={handleViewJob}
-                />
-              ))}
+              {myJobs.length > 0 ? (
+                myJobs.slice(0, 6).map(job => (
+                  <JobCard 
+                    key={job.id} 
+                    job={job} 
+                    showApply={false}
+                    showProvider={false}
+                    onView={handleViewJob}
+                  />
+                ))
+              ) : (
+                <div className="col-span-2 text-center py-12">
+                  <p className="text-muted-foreground">You haven't posted any jobs yet.</p>
+                  <Button variant="accent" className="mt-4" asChild>
+                    <Link to="/dashboard/post-job">
+                      Post Your First Job
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
